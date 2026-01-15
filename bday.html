@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Happy Birthday - Realistic Flowers</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 40%, #FFF8DC 100%);
+            font-family: 'Georgia', serif;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        .message {
+            position: absolute;
+            top: 2%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #8B4513;
+            font-size: 42px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(255, 255, 255, 0.8);
+            opacity: 0;
+            animation: fadeIn 3s ease-in-out 4s forwards;
+            pointer-events: none;
+            z-index: 10;
+            font-weight: bold;
+            letter-spacing: 2px;
+            line-height: 1.2;
+            vertical-align: baseline;
+        }
+        
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div class="message">Happy Birthday Cheyanne! &lt;3</div>
+    
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = 742;
+        canvas.height = 677;
+        
+        // Utility function for smooth easing
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+        
+        function easeOutBack(t) {
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        }
+        
+        class GrassBlade {
+            constructor(x, y, height, width, angle, shade) {
+                this.x = x;
+                this.y = y;
+                this.height = height;
+                this.width = width;
+                this.angle = angle;
+                this.shade = shade;
+                this.swayOffset = Math.random() * Math.PI * 2;
+                this.swayAmount = 0.3 + Math.random() * 0.4;
+            }
+            
+            draw(time) {
+                const sway = Math.sin(time * 0.005 + this.swayOffset) * this.swayAmount;
+                
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle + sway);
+                
+                // Grass blade gradient with shade variation
+                const gradient = ctx.createLinearGradient(0, 0, 0, -this.height);
+                const darken = this.shade;
+                gradient.addColorStop(0, `rgb(${61-darken}, ${90-darken}, ${31-darken})`);
+                gradient.addColorStop(0.3, `rgb(${74-darken}, ${112-darken}, ${36-darken})`);
+                gradient.addColorStop(0.7, `rgb(${90-darken}, ${140-darken}, ${42-darken})`);
+                gradient.addColorStop(1, `rgb(${124-darken}, ${179-darken}, ${66-darken})`);
+                
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(
+                    this.width * 0.3, -this.height * 0.5,
+                    this.width * 0.2, -this.height
+                );
+                ctx.quadraticCurveTo(
+                    0, -this.height * 0.8,
+                    0, 0
+                );
+                
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                
+                // Add slight edge highlighting
+                ctx.strokeStyle = `rgba(139, 195, 74, ${0.1 + this.shade * 0.01})`;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+        
+        class RealisticPetal {
+            constructor(flower, angle, layer, petalIndex) {
+                this.flower = flower;
+                this.baseAngle = angle;
+                this.layer = layer;
+                this.petalIndex = petalIndex;
+                this.progress = 0;
+                
+                // Petal dimensions
+                this.width = 25 + layer * 5;
+                this.length = 55 + layer * 8;
+                
+                // Natural variation
+                this.curvature = 0.3 + Math.random() * 0.2;
+                this.twist = (Math.random() - 0.5) * 0.3;
+                this.wobble = Math.sin(petalIndex * 2.5) * 0.05;
+                
+                // Animation
+                this.rotation = 0;
+                this.maxRotation = Math.PI * 0.15;
+                this.swayPhase = Math.random() * Math.PI * 2;
+                this.swaySpeed = 0.02 + Math.random() * 0.01;
+            }
+            
+            update(time) {
+                if (this.flower.delay > 0) return;
+                
+                if (this.progress < 1) {
+                    this.progress += 0.008;
+                }
+                
+                // Gentle swaying motion
+                this.rotation = Math.sin(time * this.swaySpeed + this.swayPhase) * 0.03;
+            }
+            
+            draw() {
+                if (this.flower.delay > 0 || this.progress === 0) return;
+                
+                const progress = easeOutBack(this.progress);
+                const angle = this.baseAngle + this.rotation;
+                
+                // Shift flower rendering position for middle and right flowers
+                let xOffset = 0;
+                if (this.flower.type === 'tulip') xOffset = 30;
+                if (this.flower.petalShift === 'right') xOffset = 15;
+                
+                ctx.save();
+                ctx.translate(this.flower.x + xOffset, this.flower.y);
+                ctx.rotate(angle);
+                
+                // Draw petal shadow
+                ctx.save();
+                ctx.translate(3, 3);
+                this.drawPetalShape(0.3, 'rgba(0, 0, 0, 0.15)');
+                ctx.restore();
+                
+                // Draw main petal
+                this.drawPetalShape(progress);
+                
+                ctx.restore();
+            }
+            
+            drawPetalShape(progress, shadowColor = null) {
+                const currentLength = this.length * progress;
+                
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                
+                // Create realistic petal shape with bezier curves - angle them down more
+                const cp1x = this.width * 0.6 * this.curvature;
+                const cp1y = currentLength * 0.25; // Less upward curve
+                const cp2x = this.width * progress;
+                const cp2y = currentLength * 0.55; // More downward
+                const endX = this.width * 0.5 * progress * (1 + this.wobble);
+                const endY = currentLength;
+                
+                // Right side of petal
+                ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, endX, endY);
+                
+                // Top curve
+                ctx.bezierCurveTo(
+                    endX * 0.7, endY + 5 * progress,
+                    -endX * 0.7, endY + 5 * progress,
+                    -endX, endY
+                );
+                
+                // Left side of petal
+                ctx.bezierCurveTo(-cp2x, cp2y, -cp1x, cp1y, 0, 0);
+                
+                if (shadowColor) {
+                    ctx.fillStyle = shadowColor;
+                    ctx.fill();
+                } else {
+                    // Create gradient for petal
+                    const gradient = ctx.createLinearGradient(-this.width * progress, 0, this.width * progress, currentLength);
+                    
+                    if (this.flower.type === 'rose') {
+                        const baseColor = this.layer === 0 ? '#FF1744' : this.layer === 1 ? '#E91E63' : '#F06292';
+                        const lightColor = this.layer === 0 ? '#FF5252' : this.layer === 1 ? '#FF4081' : '#FF80AB';
+                        const darkColor = this.layer === 0 ? '#C51162' : this.layer === 1 ? '#AD1457' : '#D81B60';
+                        
+                        gradient.addColorStop(0, lightColor);
+                        gradient.addColorStop(0.3, baseColor);
+                        gradient.addColorStop(0.7, baseColor);
+                        gradient.addColorStop(1, darkColor);
+                    } else if (this.flower.type === 'tulip') {
+                        const baseColor = this.layer === 0 ? '#FF6F00' : this.layer === 1 ? '#FF8F00' : '#FFA726';
+                        const lightColor = this.layer === 0 ? '#FF9100' : this.layer === 1 ? '#FFB300' : '#FFCA28';
+                        const darkColor = this.layer === 0 ? '#E65100' : this.layer === 1 ? '#F57C00' : '#FB8C00';
+                        
+                        gradient.addColorStop(0, lightColor);
+                        gradient.addColorStop(0.5, baseColor);
+                        gradient.addColorStop(1, darkColor);
+                    } else {
+                        const baseColor = this.layer === 0 ? '#FF4081' : this.layer === 1 ? '#F48FB1' : '#F8BBD0';
+                        const lightColor = this.layer === 0 ? '#FF80AB' : this.layer === 1 ? '#FFCCDE' : '#FFE4EE';
+                        const darkColor = this.layer === 0 ? '#F50057' : this.layer === 1 ? '#C51162' : '#FF1744';
+                        
+                        gradient.addColorStop(0, lightColor);
+                        gradient.addColorStop(0.5, baseColor);
+                        gradient.addColorStop(1, darkColor);
+                    }
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+                    
+                    // Add vein details
+                    ctx.strokeStyle = 'rgba(139, 0, 0, 0.1)';
+                    ctx.lineWidth = 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(0, currentLength * 0.5, 0, currentLength);
+                    ctx.stroke();
+                    
+                    // Add highlight
+                    const highlight = ctx.createRadialGradient(
+                        -this.width * 0.3 * progress, currentLength * 0.3,
+                        0,
+                        -this.width * 0.3 * progress, currentLength * 0.3,
+                        this.width * progress
+                    );
+                    highlight.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+                    highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.1)');
+                    highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    
+                    ctx.fillStyle = highlight;
+                    ctx.fill();
+                }
+            }
+        }
+        
+        class RealisticFlower {
+            constructor(x, y, type, delay) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.delay = delay;
+                this.petals = [];
+                this.centerProgress = 0;
+                this.time = 0;
+                this.petalShift = (type === 'rose' && delay === 125) ? 'right' : 'none'; // Small shift for right rose
+                
+                // Create petals in layers
+                const layers = type === 'rose' ? 3 : 2;
+                const petalsPerLayer = type === 'rose' ? [8, 6, 5] : [6, 8];
+                
+                for (let layer = 0; layer < layers; layer++) {
+                    const count = petalsPerLayer[layer];
+                    // Reduce angle offset to make petals droop more
+                    const angleOffset = layer * Math.PI / count * 0.3;
+                    
+                    for (let i = 0; i < count; i++) {
+                        const angle = (Math.PI * 2 / count) * i + angleOffset;
+                        this.petals.push(new RealisticPetal(this, angle, layer, i));
+                    }
+                }
+            }
+            
+            update(time) {
+                this.time = time;
+                
+                if (this.delay > 0) {
+                    this.delay--;
+                    return;
+                }
+                
+                this.petals.forEach(petal => petal.update(time));
+                
+                if (this.centerProgress < 1) {
+                    this.centerProgress += 0.01;
+                }
+            }
+            
+            draw() {
+                // Draw petals back to front
+                for (let i = this.petals.length - 1; i >= 0; i--) {
+                    this.petals[i].draw();
+                }
+                
+                // Draw center
+                if (this.centerProgress > 0) {
+                    this.drawCenter();
+                }
+            }
+            
+            drawCenter() {
+                const progress = easeOutCubic(this.centerProgress);
+                const radius = 18 * progress;
+                
+                // Apply same shift as petals
+                let xOffset = 0;
+                if (this.type === 'tulip') xOffset = 30;
+                if (this.petalShift === 'right') xOffset = 15;
+                
+                ctx.save();
+                ctx.translate(this.x + xOffset, this.y);
+                
+                // Center shadow
+                ctx.beginPath();
+                ctx.arc(2, 2, radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fill();
+                
+                // Main center - yellow/gold for all flowers
+                const centerGradient = ctx.createRadialGradient(
+                    -radius * 0.3, -radius * 0.3, 0,
+                    0, 0, radius
+                );
+                
+                centerGradient.addColorStop(0, '#FFF176');
+                centerGradient.addColorStop(0.5, '#FFEB3B');
+                centerGradient.addColorStop(1, '#FBC02D');
+                
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                ctx.fillStyle = centerGradient;
+                ctx.fill();
+                
+                // Add stamens
+                const stamenCount = 16;
+                for (let i = 0; i < stamenCount; i++) {
+                    const angle = (Math.PI * 2 / stamenCount) * i + this.time * 0.001;
+                    const dist = radius * 0.4 + Math.sin(this.time * 0.01 + i) * 2;
+                    const x = Math.cos(angle) * dist;
+                    const y = Math.sin(angle) * dist;
+                    
+                    ctx.beginPath();
+                    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#8D6E63';
+                    ctx.fill();
+                    
+                    // Anther
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#FFAB00';
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            }
+        }
+        
+        class Stem {
+            constructor(x, startY, endY, delay) {
+                this.x = x;
+                this.startY = startY;
+                this.endY = endY;
+                this.currentY = startY;
+                this.delay = delay;
+                this.growing = false;
+                this.thickness = 18;
+                this.leaves = [];
+                this.swayOffset = Math.random() * Math.PI * 2;
+            }
+            
+            update(time) {
+                if (this.delay > 0) {
+                    this.delay--;
+                } else {
+                    this.growing = true;
+                }
+                
+                if (this.growing && this.currentY < this.endY) {
+                    this.currentY += 10; // Much faster growth
+                }
+                
+                // Add leaves at intervals
+                const stemLength = this.currentY - this.startY;
+                const totalLength = this.endY - this.startY;
+                
+                if (this.leaves.length === 0 && stemLength > totalLength * 0.3) {
+                    this.leaves.push({ y: this.startY + totalLength * 0.3, side: -1, angle: 0 });
+                }
+                if (this.leaves.length === 1 && stemLength > totalLength * 0.5) {
+                    this.leaves.push({ y: this.startY + totalLength * 0.5, side: 1, angle: 0 });
+                }
+                if (this.leaves.length === 2 && stemLength > totalLength * 0.7) {
+                    this.leaves.push({ y: this.startY + totalLength * 0.7, side: -1, angle: 0 });
+                }
+                
+                // Update leaf angles for swaying
+                this.leaves.forEach((leaf, i) => {
+                    leaf.angle = Math.sin(time * 0.001 + this.swayOffset + i) * 0.1;
+                });
+            }
+            
+            draw(time) {
+                if (this.currentY <= this.startY) return;
+                
+                // TEST: Draw super simple thick red line
+                ctx.save();
+                ctx.strokeStyle = '#FF0000';
+                ctx.lineWidth = 25;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.startY);
+                ctx.lineTo(this.x, this.currentY);
+                ctx.stroke();
+                ctx.restore();
+                
+                // Stem sway
+                const sway = Math.sin(time * 0.0005 + this.swayOffset) * 3;
+                
+                ctx.save();
+                
+                // Draw stem outline first for visibility
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.startY);
+                
+                // Curved stem with segments for smooth curve
+                const segments = 30;
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const y = this.startY + (this.currentY - this.startY) * t;
+                    const x = this.x + Math.sin(t * Math.PI) * sway * t;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                
+                // Dark outline
+                ctx.strokeStyle = '#0D4715';
+                ctx.lineWidth = this.thickness + 4;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                
+                // Main stem
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.startY);
+                
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const y = this.startY + (this.currentY - this.startY) * t;
+                    const x = this.x + Math.sin(t * Math.PI) * sway * t;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+                
+                const stemGradient = ctx.createLinearGradient(this.x - this.thickness, 0, this.x + this.thickness, 0);
+                stemGradient.addColorStop(0, '#1B5E20');
+                stemGradient.addColorStop(0.5, '#388E3C');
+                stemGradient.addColorStop(1, '#1B5E20');
+                
+                ctx.strokeStyle = stemGradient;
+                ctx.lineWidth = this.thickness;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                
+                // Draw leaves
+                this.leaves.forEach(leaf => {
+                    this.drawLeaf(leaf.y, leaf.side, leaf.angle, time);
+                });
+                
+                ctx.restore();
+            }
+            
+            drawLeaf(y, side, angle, time) {
+                ctx.save();
+                ctx.translate(this.x, y);
+                ctx.rotate(angle);
+                
+                const leafLength = 45;
+                const leafWidth = 25;
+                const offsetX = side * 20;
+                
+                // Leaf shadow
+                ctx.save();
+                ctx.translate(3, 3);
+                this.drawLeafShape(offsetX, leafLength, leafWidth, side, 'rgba(0, 0, 0, 0.3)');
+                ctx.restore();
+                
+                // Main leaf
+                this.drawLeafShape(offsetX, leafLength, leafWidth, side);
+                
+                ctx.restore();
+            }
+            
+            drawLeafShape(offsetX, length, width, side, shadowColor = null) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                
+                // Leaf shape with bezier curves
+                ctx.bezierCurveTo(
+                    offsetX * 0.5, -length * 0.2,
+                    offsetX * 0.8, -length * 0.5,
+                    offsetX, -length
+                );
+                
+                ctx.bezierCurveTo(
+                    offsetX * 0.7, -length * 0.95,
+                    offsetX * 0.3, -length * 0.8,
+                    0, 0
+                );
+                
+                if (shadowColor) {
+                    ctx.fillStyle = shadowColor;
+                    ctx.fill();
+                } else {
+                    const leafGradient = ctx.createLinearGradient(0, 0, offsetX, -length);
+                    leafGradient.addColorStop(0, '#2E7D32');
+                    leafGradient.addColorStop(0.3, '#43A047');
+                    leafGradient.addColorStop(0.6, '#4CAF50');
+                    leafGradient.addColorStop(1, '#66BB6A');
+                    
+                    ctx.fillStyle = leafGradient;
+                    ctx.fill();
+                    
+                    // Dark outline
+                    ctx.strokeStyle = '#1B5E20';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    // Leaf vein
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(offsetX * 0.4, -length * 0.5, offsetX, -length);
+                    ctx.strokeStyle = 'rgba(46, 125, 50, 0.6)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+        }
+        
+        class Pollen {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = -Math.random() * 2 - 1;
+                this.life = 1;
+                this.size = Math.random() * 4 + 3; // Bigger - was 2 + 1
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.1;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.02;
+                this.life -= 0.006; // Slower decay - was 0.008
+                this.rotation += this.rotationSpeed;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Brighter white/yellow color
+                ctx.fillStyle = '#FFFACD';
+                ctx.shadowColor = 'rgba(255, 250, 205, 0.8)';
+                ctx.shadowBlur = 8;
+                ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+                
+                ctx.restore();
+            }
+        }
+        
+        // Initialize scene
+        const flowers = [];
+        const stems = [];
+        const grassBlades = [];
+        const pollen = [];
+        
+        // Create grass field
+        const groundY = canvas.height * 0.83;
+        for (let i = 0; i < 300; i++) {
+            const x = Math.random() * canvas.width;
+            const y = groundY + Math.random() * (canvas.height - groundY);
+            const height = 20 + Math.random() * 40;
+            const width = 2 + Math.random() * 3;
+            const angle = (Math.random() - 0.5) * 0.3;
+            const shade = Math.random() * 20;
+            grassBlades.push(new GrassBlade(x, y, height, width, angle, shade));
+        }
+        
+        const flowerData = [
+            { x: canvas.width * 0.25, y: canvas.height * 0.45, type: 'rose', delay: 0 },
+            { x: canvas.width * 0.5, y: canvas.height * 0.4, type: 'tulip', delay: 40 },
+            { x: canvas.width * 0.75, y: canvas.height * 0.48, type: 'rose', delay: 80 }
+        ];
+        
+        flowerData.forEach(data => {
+            const groundY = canvas.height * 0.83;
+            // Stems should go FROM ground TO the flower base
+            stems.push(new Stem(data.x, groundY, data.y, 0));
+            flowers.push(new RealisticFlower(data.x, data.y, data.type, data.delay + 45));
+        });
+        
+        let time = 0;
+        
+        function animate() {
+            time++;
+            
+            // Clear canvas completely
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Clear with sky gradient
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGradient.addColorStop(0, '#87CEEB');
+            skyGradient.addColorStop(0.3, '#B0E2FF');
+            skyGradient.addColorStop(0.6, '#E0F6FF');
+            skyGradient.addColorStop(1, '#FFF8DC');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw ground with texture
+            const groundGradient = ctx.createLinearGradient(0, canvas.height * 0.83, 0, canvas.height);
+            groundGradient.addColorStop(0, '#7CB342');
+            groundGradient.addColorStop(0.3, '#689F38');
+            groundGradient.addColorStop(0.7, '#558B2F');
+            groundGradient.addColorStop(1, '#33691E');
+            ctx.fillStyle = groundGradient;
+            ctx.fillRect(0, canvas.height * 0.83, canvas.width, canvas.height * 0.17);
+            
+            // Add ground texture with darker spots
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 123.456) % canvas.width;
+                const y = canvas.height * 0.83 + ((i * 78.9) % (canvas.height * 0.17));
+                const radius = 5 + ((i * 13.7) % 15);
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                gradient.addColorStop(0, 'rgba(51, 105, 30, 0.3)');
+                gradient.addColorStop(1, 'rgba(51, 105, 30, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Draw grass blades
+            grassBlades.forEach(blade => blade.draw(time));
+            
+            // DRAW REALISTIC SWAYING STEMS with leaves
+            flowerData.forEach((data, index) => {
+                const groundY = canvas.height * 0.83;
+                const stemX = data.x;
+                const stemTop = data.y;
+                
+                // Different characteristics for each stem
+                const stemCurve = [0.8, 1.2, 0.9][index]; // Different curve amounts
+                const stemLean = [-8, 3, 12][index]; // Different lean directions
+                const swayPhase = index * Math.PI / 3;
+                const swayAmount = [4, 6, 5][index]; // Different sway amounts
+                
+                ctx.save();
+                
+                // Calculate the sway at the top so we can end centered on flower
+                const topSway = Math.sin(time * 0.002 + swayPhase + Math.PI) * swayAmount;
+                
+                // Draw stem as curved path with natural variation
+                ctx.beginPath();
+                ctx.moveTo(stemX, groundY);
+                
+                const segments = 20;
+                for (let i = 1; i <= segments; i++) {
+                    const t = i / segments;
+                    const y = groundY + (stemTop - groundY) * t;
+                    
+                    // Natural curve + sway + lean - but compensate at top to stay centered
+                    const naturalCurve = Math.sin(t * Math.PI * 0.5) * stemCurve * 15 * t;
+                    const sway = Math.sin(time * 0.002 + swayPhase + t * Math.PI) * swayAmount * t;
+                    const lean = stemLean * t;
+                    
+                    // At the top (t=1), subtract the sway to stay centered
+                    const compensation = topSway * t;
+                    
+                    const x = stemX + naturalCurve + sway + lean - compensation;
+                    ctx.lineTo(x, y);
+                }
+                
+                // Draw stem with slightly muted green gradient
+                const gradient = ctx.createLinearGradient(stemX - 8, groundY, stemX + 8, stemTop);
+                gradient.addColorStop(0, '#3a5220');
+                gradient.addColorStop(0.3, '#476428');
+                gradient.addColorStop(0.5, '#527830');
+                gradient.addColorStop(0.7, '#476428');
+                gradient.addColorStop(1, '#3a5220');
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = [10, 9, 11][index]; // Varying thickness
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+                
+                // Add subtle highlight
+                ctx.beginPath();
+                ctx.moveTo(stemX, groundY);
+                for (let i = 1; i <= segments; i++) {
+                    const t = i / segments;
+                    const y = groundY + (stemTop - groundY) * t;
+                    const naturalCurve = Math.sin(t * Math.PI * 0.5) * stemCurve * 15 * t;
+                    const sway = Math.sin(time * 0.002 + swayPhase + t * Math.PI) * swayAmount * t;
+                    const lean = stemLean * t;
+                    const compensation = topSway * t;
+                    const x = stemX + naturalCurve + sway + lean - compensation - 2;
+                    ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = 'rgba(120, 160, 80, 0.15)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Draw leaves at different heights with slight variation
+                const stemHeight = stemTop - groundY;
+                const leafPositions = [
+                    [0.30, 0.50, 0.70], // Stem 1
+                    [0.32, 0.51, 0.72], // Stem 2  
+                    [0.29, 0.49, 0.71]  // Stem 3
+                ][index];
+                
+                leafPositions.forEach((pos, leafIndex) => {
+                    const leafY = groundY + stemHeight * pos;
+                    const t = pos;
+                    const naturalCurve = Math.sin(t * Math.PI * 0.5) * stemCurve * 15 * t;
+                    const sway = Math.sin(time * 0.002 + swayPhase + t * Math.PI) * swayAmount * t;
+                    const lean = stemLean * t;
+                    const compensation = topSway * t;
+                    const leafX = stemX + naturalCurve + sway + lean - compensation;
+                    const side = leafIndex % 2 === 0 ? -1 : 1;
+                    
+                    // Leaf sway
+                    const leafSway = Math.sin(time * 0.003 + leafIndex + swayPhase) * 0.25;
+                    
+                    ctx.save();
+                    ctx.translate(leafX, leafY);
+                    ctx.rotate(leafSway);
+                    
+                    // Draw leaf shadow
+                    ctx.save();
+                    ctx.translate(2, 2);
+                    drawLeaf(side, 'rgba(0, 0, 0, 0.2)');
+                    ctx.restore();
+                    
+                    // Draw leaf
+                    drawLeaf(side);
+                    
+                    ctx.restore();
+                });
+                
+                ctx.restore();
+            });
+            
+            function drawLeaf(side, shadowColor = null) {
+                const length = 55;
+                const width = 30;
+                const offsetX = side * 25;
+                
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(
+                    offsetX * 0.5, -length * 0.2,
+                    offsetX * 0.8, -length * 0.5,
+                    offsetX, -length
+                );
+                ctx.bezierCurveTo(
+                    offsetX * 0.7, -length * 0.95,
+                    offsetX * 0.3, -length * 0.8,
+                    0, 0
+                );
+                
+                if (shadowColor) {
+                    ctx.fillStyle = shadowColor;
+                    ctx.fill();
+                } else {
+                    // Leaf gradient - natural green
+                    const leafGradient = ctx.createLinearGradient(0, 0, offsetX, -length);
+                    leafGradient.addColorStop(0, '#3d5a1f');
+                    leafGradient.addColorStop(0.3, '#4a7024');
+                    leafGradient.addColorStop(0.6, '#5a8c2a');
+                    leafGradient.addColorStop(1, '#6ba832');
+                    ctx.fillStyle = leafGradient;
+                    ctx.fill();
+                    
+                    // Subtle vein
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(offsetX * 0.4, -length * 0.5, offsetX, -length);
+                    ctx.strokeStyle = 'rgba(50, 80, 30, 0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+            
+            // Update and draw flowers
+            flowers.forEach(flower => {
+                flower.update(time);
+                flower.draw();
+            });
+            
+            // Spawn pollen - MORE FREQUENTLY
+            if (Math.random() < 0.2) { // Was 0.05, now 0.2 = 4x more
+                const flower = flowers[Math.floor(Math.random() * flowers.length)];
+                if (flower.centerProgress >= 1) {
+                    pollen.push(new Pollen(
+                        flower.x + (Math.random() - 0.5) * 30,
+                        flower.y + (Math.random() - 0.5) * 30
+                    ));
+                }
+            }
+            
+            // Update and draw pollen
+            for (let i = pollen.length - 1; i >= 0; i--) {
+                pollen[i].update();
+                pollen[i].draw();
+                
+                if (pollen[i].life <= 0) {
+                    pollen.splice(i, 1);
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+    </script>
+</body>
+</html>
